@@ -1,0 +1,1363 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>3D PCB Perfboard - Transistor & Resistor</title>
+    <!-- Tailwind CSS for clean responsive UI -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Font Inter -->
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <!-- Three.js r128 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- OrbitControls for Three.js r128 -->
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <style>
+      body {
+        font-family: "Inter", sans-serif;
+        margin: 0;
+        overflow: hidden;
+        background-color: #eef2f6;
+        touch-action: none; /* Prevent unwanted scrolling during 3D orbit */
+      }
+      canvas {
+        display: block;
+        width: 100vw;
+        height: 100vh;
+        outline: none;
+      }
+      /* Smooth glassmorphism UI */
+      .glass-panel {
+        background: rgba(255, 255, 255, 0.82);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border: 1px solid rgba(255, 255, 255, 0.6);
+        box-shadow: 0 8px 32px rgba(15, 23, 42, 0.08);
+      }
+      .btn-active {
+        background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+        color: white;
+        border-color: #059669;
+        box-shadow: 0 4px 12px rgba(16, 185, 129, 0.35);
+      }
+    </style>
+  </head>
+  <body class="text-slate-800 select-none">
+    <!-- 3D Viewport Container -->
+    <div id="canvas-container" class="w-full h-screen relative"></div>
+
+    <!-- Top-Left Title Badge -->
+    <div
+      class="fixed top-4 left-4 z-10 glass-panel rounded-2xl px-4 py-3 max-w-xs sm:max-w-sm pointer-events-auto"
+    >
+      <div class="flex items-center gap-2.5">
+        <span
+          class="w-3 h-3 rounded-full bg-emerald-500 shadow-sm ring-4 ring-emerald-500/20"
+        ></span>
+        <h1
+          class="text-sm sm:text-base font-bold tracking-tight text-slate-900"
+        >
+          PCB Perfboard 3D
+        </h1>
+      </div>
+      <p class="text-xs text-slate-600 mt-1 leading-relaxed">
+        2.54mm pitch universal board with
+        <span class="font-semibold text-slate-800">TO-92 NPN Transistor</span>
+        (2N2222) &amp;
+        <span class="font-semibold text-slate-800">1kΩ 1/4W Resistor</span>.
+      </p>
+      <div class="flex flex-wrap gap-1.5 mt-2 text-[10px] font-medium">
+        <span
+          class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200"
+          >Brown-Black-Red-Gold</span
+        >
+        <span
+          class="px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 border border-slate-300"
+          >E-B-C Pinout</span
+        >
+      </div>
+    </div>
+
+    <!-- Bottom Center Interactive Controls -->
+    <div
+      class="fixed bottom-5 left-1/2 -translate-x-1/2 z-10 flex flex-wrap items-center justify-center gap-2 glass-panel rounded-2xl p-2 pointer-events-auto w-[94%] sm:w-auto"
+    >
+      <button
+        id="btn-flip"
+        class="flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 transition-all active:scale-95 shadow-sm"
+      >
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          class="w-4 h-4"
+          fill="none"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+          stroke-width="2"
+        >
+          <path
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4"
+          />
+        </svg>
+        <span id="flip-label">Inspect Solder Side</span>
+      </button>
+
+      <button
+        id="btn-xray"
+        class="flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 transition-all active:scale-95 shadow-sm"
+      >
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          class="w-4 h-4"
+          fill="none"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+          stroke-width="2"
+        >
+          <path
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+          />
+          <path
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
+          />
+        </svg>
+        <span>X-Ray Mode</span>
+      </button>
+
+      <button
+        id="btn-reset"
+        class="flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 transition-all active:scale-95 shadow-sm"
+        title="Reset Camera"
+      >
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          class="w-4 h-4"
+          fill="none"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+          stroke-width="2"
+        >
+          <path
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
+          />
+        </svg>
+      </button>
+    </div>
+
+    <!-- Component Placement & Controls Panel (Top-Right) -->
+    <div
+      id="placement-panel"
+      class="fixed top-4 right-4 z-10 glass-panel rounded-2xl p-3.5 w-60 sm:w-64 pointer-events-auto"
+    >
+      <div class="flex items-center justify-between mb-2">
+        <span class="text-xs font-bold text-slate-800 uppercase tracking-wide"
+          >Placement Mode</span
+        >
+        <span
+          id="status-badge"
+          class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700"
+          >Click Part to Lift</span
+        >
+      </div>
+
+      <!-- Component Quick Select -->
+      <div class="grid grid-cols-2 gap-1.5 mb-2.5">
+        <button
+          id="sel-r1"
+          class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-50 border border-slate-200 transition-all"
+        >
+          Lift R1 (1kΩ)
+        </button>
+        <button
+          id="sel-q1"
+          class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-50 border border-slate-200 transition-all"
+        >
+          Lift Q1 (NPN)
+        </button>
+      </div>
+
+      <!-- Active Controls (Disabled when nothing is lifted) -->
+      <div
+        id="move-controls"
+        class="opacity-40 pointer-events-none transition-opacity space-y-2"
+      >
+        <div
+          class="flex items-center justify-between text-[11px] text-slate-600"
+        >
+          <span
+            >Move:
+            <kbd class="px-1 py-0.5 bg-white border rounded text-[10px]"
+              >↑↓←→</kbd
+            ></span
+          >
+          <span
+            >Rotate:
+            <kbd class="px-1 py-0.5 bg-white border rounded text-[10px]"
+              >Space</kbd
+            ></span
+          >
+        </div>
+
+        <div class="flex gap-1.5">
+          <button
+            id="btn-rotate"
+            class="flex-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-50 border border-slate-200 active:scale-95"
+          >
+            ↻ Rotate 90°
+          </button>
+          <button
+            id="btn-accept"
+            class="flex-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm active:scale-95 transition-all"
+          >
+            Accept (Land)
+          </button>
+        </div>
+        <button
+          id="btn-cancel"
+          class="w-full px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-600 transition-all"
+        >
+          Cancel Move
+        </button>
+      </div>
+    </div>
+
+    <!-- Bottom-Right Credit Badge -->
+    <div
+      class="fixed bottom-4 right-4 z-10 hidden sm:block glass-panel rounded-xl px-3 py-1.5 text-[11px] font-medium text-slate-500 pointer-events-none"
+    >
+      create by <span class="text-slate-800 font-semibold">Jamorn</span>
+    </div>
+
+    <script>
+      /**
+       * Interactive 3D PCB Perfboard Simulator
+       * Scale convention: 1 Three.js unit = 1 mm
+       * Standard Perfboard Pitch = 2.54 mm
+       */
+
+      let scene, camera, renderer, controls;
+      let boardGroup, pcbBodyMesh, dynamicSolderGroup;
+      let isFlipped = false;
+      let isXRay = false;
+      let targetCameraPos = null;
+      let targetControlsLook = new THREE.Vector3(0, 0, 0);
+
+      // Placement & Interactive State
+      const LIFT_HEIGHT = 6.5; // Height above PCB when lifted (mm)
+      let components = {}; // { R1: {...}, Q1: {...} }
+      let activeId = null; // Currently lifted component ID
+      let ghostMesh = null; // Pink/Red validation shadow mesh
+      let laserGroup = null; // Laser pointer beams & target dots from each pin to PCB hole
+      let origState = null; // Backup state for Cancel
+      let landingAnim = null; // Active spacecraft landing animation
+
+      // Board specifications (mm)
+      const PITCH = 2.54;
+      const COLS = 14;
+      const ROWS = 10;
+      const BOARD_MARGIN_X = PITCH * 1.4; // Extra margin for side labels & corner mounting holes
+      const BOARD_MARGIN_Z = PITCH * 2.1; // Extra margin for edge pads & corner mounting holes
+      const BOARD_WIDTH = (COLS - 1) * PITCH + BOARD_MARGIN_X * 2;
+      const BOARD_DEPTH = (ROWS - 1) * PITCH + BOARD_MARGIN_Z * 2;
+      const BOARD_THICKNESS = 1.6; // Standard FR-4 thickness
+
+      /**
+       * Convert grid column/row index (0-based) to local X/Z coordinates on the PCB
+       */
+      function gridToWorld(col, row) {
+        const x = (col - (COLS - 1) / 2) * PITCH;
+        const z = (row - (ROWS - 1) / 2) * PITCH;
+        return { x, z };
+      }
+
+      /**
+       * Rotate a relative pin offset (dc, dr) clockwise by steps * 90°
+       */
+      function rotatePinOffset(dc, dr, steps) {
+        const s = ((steps % 4) + 4) % 4;
+        if (s === 0) return { dc, dr };
+        if (s === 1) return { dc: -dr, dr: dc };
+        if (s === 2) return { dc: -dc, dr: -dr };
+        return { dc: dr, dr: -dc };
+      }
+
+      /**
+       * Get absolute grid coordinates of all pins for a component state
+       */
+      function getComponentPins(
+        comp,
+        col = comp.col,
+        row = comp.row,
+        rotSteps = comp.rotSteps,
+      ) {
+        return comp.pinOffsets.map((p) => {
+          const r = rotatePinOffset(p.dc, p.dr, rotSteps);
+          return { col: col + r.dc, row: row + r.dr };
+        });
+      }
+
+      /**
+       * Check if component can legally land at (col, row, rotSteps)
+       */
+      function isValidPlacement(compId, col, row, rotSteps) {
+        const comp = components[compId];
+        const pins = getComponentPins(comp, col, row, rotSteps);
+
+        // 1. Bounds check (cannot go outside PCB rows/cols)
+        for (const p of pins) {
+          if (p.col < 0 || p.col >= COLS || p.row < 0 || p.row >= ROWS) {
+            return false;
+          }
+        }
+
+        // 2. Overlap check against all OTHER landed components
+        for (const otherId in components) {
+          if (otherId === compId) continue;
+          const otherPins = getComponentPins(components[otherId]);
+          for (const p of pins) {
+            for (const op of otherPins) {
+              if (p.col === op.col && p.row === op.row) {
+                return false;
+              }
+            }
+          }
+        }
+        return true;
+      }
+
+      /**
+       * Create a high-resolution CanvasTexture for the green FR-4 solder mask, silkscreen, and pads
+       */
+      function createPCBTexture(isTop) {
+        const scale = 64; // px per mm
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(BOARD_WIDTH * scale);
+        canvas.height = Math.round(BOARD_DEPTH * scale);
+        const ctx = canvas.getContext("2d");
+
+        // Rich green FR-4 solder mask background
+        ctx.fillStyle = "#0f5c36";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // Subtle fiberglass weave texture
+        ctx.strokeStyle = "rgba(255,255,255,0.03)";
+        ctx.lineWidth = 2;
+        for (let i = 0; i < canvas.width; i += 8) {
+          ctx.beginPath();
+          ctx.moveTo(i, 0);
+          ctx.lineTo(i, canvas.height);
+          ctx.stroke();
+        }
+        for (let j = 0; j < canvas.height; j += 8) {
+          ctx.beginPath();
+          ctx.moveTo(0, j);
+          ctx.lineTo(canvas.width, j);
+          ctx.stroke();
+        }
+
+        // Corner mounting holes placed outside the perfboard grid (like real 5x7cm FR-4 board)
+        const mountOffsetX = 1.9 * scale;
+        const mountOffsetY = 1.9 * scale;
+        const corners = [
+          [mountOffsetX, mountOffsetY],
+          [canvas.width - mountOffsetX, mountOffsetY],
+          [mountOffsetX, canvas.height - mountOffsetY],
+          [canvas.width - mountOffsetX, canvas.height - mountOffsetY],
+        ];
+
+        // Elongated silver/tinned edge pads along top and bottom (columns 2 to COLS-1)
+        const padW = 1.85 * scale;
+        const padH = 3.2 * scale;
+        const padRadius = 0.85 * scale;
+        ctx.fillStyle = "#cfd8dc";
+        for (let c = 1; c < COLS - 1; c++) {
+          const { x } = gridToWorld(c, 0);
+          const px = (x + BOARD_WIDTH / 2) * scale;
+
+          // Helper to draw rounded vertical pad
+          const drawEdgePad = (cy) => {
+            const left = px - padW / 2;
+            const top = cy - padH / 2;
+            ctx.beginPath();
+            ctx.moveTo(left + padRadius, top);
+            ctx.lineTo(left + padW - padRadius, top);
+            ctx.quadraticCurveTo(
+              left + padW,
+              top,
+              left + padW,
+              top + padRadius,
+            );
+            ctx.lineTo(left + padW, top + padH - padRadius);
+            ctx.quadraticCurveTo(
+              left + padW,
+              top + padH,
+              left + padW - padRadius,
+              top + padH,
+            );
+            ctx.lineTo(left + padRadius, top + padH);
+            ctx.quadraticCurveTo(
+              left,
+              top + padH,
+              left,
+              top + padH - padRadius,
+            );
+            ctx.lineTo(left, top + padRadius);
+            ctx.quadraticCurveTo(left, top, left + padRadius, top);
+            ctx.closePath();
+            ctx.fill();
+          };
+
+          drawEdgePad(mountOffsetY);
+          drawEdgePad(canvas.height - mountOffsetY);
+        }
+
+        // Grid labels on the edges (placed neatly between edge pads/mounting holes and the perfboard grid)
+        ctx.fillStyle = "rgba(255,255,255,0.9)";
+        ctx.font = "bold 28px Inter, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+
+        const firstRowZ = gridToWorld(0, 0).z;
+        const lastRowZ = gridToWorld(0, ROWS - 1).z;
+        const topLabelY = (firstRowZ + BOARD_DEPTH / 2 - 1.75) * scale;
+        const botLabelY = (lastRowZ + BOARD_DEPTH / 2 + 1.75) * scale;
+
+        for (let c = 0; c < COLS; c++) {
+          const { x } = gridToWorld(c, 0);
+          const px = (x + BOARD_WIDTH / 2) * scale;
+          const label = (c + 1).toString().padStart(2, "0");
+          ctx.fillText(label, px, topLabelY);
+          ctx.fillText(label, px, botLabelY);
+        }
+
+        const firstColX = gridToWorld(0, 0).x;
+        const lastColX = gridToWorld(COLS - 1, 0).x;
+        const leftLabelX = (firstColX + BOARD_WIDTH / 2 - 1.8) * scale;
+        const rightLabelX = (lastColX + BOARD_WIDTH / 2 + 1.8) * scale;
+        const rowLetters = "ABCDEFGHIJ";
+        for (let r = 0; r < ROWS; r++) {
+          const { z } = gridToWorld(0, r);
+          const py = (z + BOARD_DEPTH / 2) * scale;
+          ctx.fillText(rowLetters[r], leftLabelX, py);
+          ctx.fillText(rowLetters[r], rightLabelX, py);
+        }
+
+        // Component silkscreen outlines on Top Side
+        if (isTop) {
+          ctx.strokeStyle = "rgba(255,255,255,0.9)";
+          ctx.lineWidth = 5;
+
+          // Resistor R1 silkscreen box between col 2,row 4 and col 6,row 4
+          const rStart = gridToWorld(2, 4);
+          const rEnd = gridToWorld(6, 4);
+          const rx1 = (rStart.x + BOARD_WIDTH / 2) * scale;
+          const rx2 = (rEnd.x + BOARD_WIDTH / 2) * scale;
+          const ry = (rStart.z + BOARD_DEPTH / 2) * scale;
+
+          ctx.strokeRect(rx1 + 100, ry - 90, rx2 - rx1 - 200, 180);
+          ctx.font = "bold 34px Inter, sans-serif";
+          ctx.fillText("R1 1kΩ", (rx1 + rx2) / 2, ry - 125);
+
+          // Transistor Q1 silkscreen outline at col 9, row 4 (E=8, B=9, C=10)
+          const qCenter = gridToWorld(9, 4);
+          const qx = (qCenter.x + BOARD_WIDTH / 2) * scale;
+          const qy = (qCenter.z + BOARD_DEPTH / 2) * scale;
+          ctx.beginPath();
+          ctx.arc(qx, qy, 175, Math.PI * 0.2, Math.PI * 0.8, true);
+          ctx.closePath();
+          ctx.stroke();
+          ctx.fillText("Q1", qx, qy - 210);
+          ctx.font = "bold 26px Inter, sans-serif";
+          ctx.fillText("E", qx - PITCH * scale, qy + 115);
+          ctx.fillText("B", qx, qy + 115);
+          ctx.fillText("C", qx + PITCH * scale, qy + 115);
+        } else {
+          ctx.font = "bold 30px Inter, sans-serif";
+          ctx.fillStyle = "rgba(255,255,255,0.45)";
+          ctx.fillText(
+            "SOLDER SIDE  •  FR-4 2.54mm",
+            canvas.width / 2,
+            canvas.height - (padH / 2 + 28),
+          );
+        }
+
+        // Draw tinned/silver pads and dark drill holes (matching the real PCB photo)
+        for (let c = 0; c < COLS; c++) {
+          for (let r = 0; r < ROWS; r++) {
+            const { x, z } = gridToWorld(c, r);
+            const px = (x + BOARD_WIDTH / 2) * scale;
+            const py = (z + BOARD_DEPTH / 2) * scale;
+
+            // Outer plated pad ring
+            ctx.beginPath();
+            ctx.arc(px, py, 0.92 * scale, 0, Math.PI * 2);
+            ctx.fillStyle = "#d4af37";
+            ctx.fill();
+
+            // Inner metallic highlight ring
+            ctx.beginPath();
+            ctx.arc(px, py, 0.8 * scale, 0, Math.PI * 2);
+            ctx.fillStyle = "#e8c547";
+            ctx.fill();
+
+            // Dark drill hole
+            ctx.beginPath();
+            ctx.arc(px, py, 0.45 * scale, 0, Math.PI * 2);
+            ctx.fillStyle = "#111827";
+            ctx.fill();
+          }
+        }
+
+        // Draw clean corner mounting holes on top (no overlap with grid)
+        corners.forEach(([cx, cy]) => {
+          ctx.beginPath();
+          ctx.arc(cx, cy, 1.35 * scale, 0, Math.PI * 2);
+          ctx.fillStyle = "#d4af37";
+          ctx.fill();
+          ctx.beginPath();
+          ctx.arc(cx, cy, 0.95 * scale, 0, Math.PI * 2);
+          ctx.fillStyle = "#eef2f6";
+          ctx.fill();
+        });
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.anisotropy = 8;
+        return tex;
+      }
+
+      /**
+       * Create a CanvasTexture for the 2N2222 / BC547 front label on the TO-92 package
+       */
+      function createTransistorLabelTexture() {
+        const canvas = document.createElement("canvas");
+        canvas.width = 256;
+        canvas.height = 256;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#1c1e21";
+        ctx.fillRect(0, 0, 256, 256);
+
+        ctx.fillStyle = "#d1d5db";
+        ctx.font = "bold 42px monospace";
+        ctx.textAlign = "center";
+        ctx.fillText("2N2222", 128, 100);
+        ctx.font = "32px monospace";
+        ctx.fillText("NPN", 128, 148);
+        ctx.font = "26px monospace";
+        ctx.fillStyle = "#9ca3af";
+        ctx.fillText("E  B  C", 128, 198);
+
+        return new THREE.CanvasTexture(canvas);
+      }
+
+      /**
+       * Build the 3D PCB Perfboard base
+       */
+      function buildPerfboard() {
+        const topTex = createPCBTexture(true);
+        const bottomTex = createPCBTexture(false);
+
+        const edgeMat = new THREE.MeshStandardMaterial({
+          color: 0x166534,
+          roughness: 0.65,
+          metalness: 0.1,
+        });
+
+        const topMat = new THREE.MeshStandardMaterial({
+          map: topTex,
+          roughness: 0.35,
+          metalness: 0.25,
+          transparent: true,
+          opacity: 1.0,
+        });
+
+        const bottomMat = new THREE.MeshStandardMaterial({
+          map: bottomTex,
+          roughness: 0.35,
+          metalness: 0.25,
+          transparent: true,
+          opacity: 1.0,
+        });
+
+        const materials = [
+          edgeMat,
+          edgeMat, // +x, -x
+          topMat,
+          bottomMat, // +y (top), -y (bottom)
+          edgeMat,
+          edgeMat, // +z, -z
+        ];
+
+        const geo = new THREE.BoxGeometry(
+          BOARD_WIDTH,
+          BOARD_THICKNESS,
+          BOARD_DEPTH,
+        );
+        pcbBodyMesh = new THREE.Mesh(geo, materials);
+        pcbBodyMesh.castShadow = true;
+        pcbBodyMesh.receiveShadow = true;
+        boardGroup.add(pcbBodyMesh);
+      }
+
+      /**
+       * Build a realistic 1/4W Axial Through-Hole Resistor (1k ohm: Brown-Black-Red-Gold)
+       */
+      function buildResistor() {
+        const group = new THREE.Group();
+        group.userData = { componentId: "R1" };
+        // Local coordinates centered at anchor (0,0) with leads at ±2*PITCH
+        const bodyLen = 6.2;
+        const bodyRad = 1.15;
+        const bodyY = BOARD_THICKNESS / 2 + 1.6;
+        const halfSpan = 2 * PITCH;
+
+        const beigeMat = new THREE.MeshStandardMaterial({
+          color: 0xe6c79c,
+          roughness: 0.35,
+          metalness: 0.05,
+        });
+        const bodyMesh = new THREE.Mesh(
+          new THREE.CylinderGeometry(bodyRad, bodyRad, bodyLen, 32),
+          beigeMat,
+        );
+        bodyMesh.rotation.z = Math.PI / 2;
+        bodyMesh.position.set(0, bodyY, 0);
+        bodyMesh.castShadow = true;
+        group.add(bodyMesh);
+
+        const capGeo = new THREE.SphereGeometry(bodyRad * 1.06, 24, 24);
+        const capLeft = new THREE.Mesh(capGeo, beigeMat);
+        capLeft.scale.set(0.7, 1, 1);
+        capLeft.position.set(-bodyLen / 2 + 0.3, bodyY, 0);
+        capLeft.castShadow = true;
+        group.add(capLeft);
+
+        const capRight = new THREE.Mesh(capGeo, beigeMat);
+        capRight.scale.set(0.7, 1, 1);
+        capRight.position.set(bodyLen / 2 - 0.3, bodyY, 0);
+        capRight.castShadow = true;
+        group.add(capRight);
+
+        const bands = [
+          { color: 0x6b3e26, offset: -1.8, width: 0.65 },
+          { color: 0x111111, offset: -0.75, width: 0.65 },
+          { color: 0xdc2626, offset: 0.3, width: 0.65 },
+          {
+            color: 0xd4af37,
+            offset: 1.7,
+            width: 0.55,
+            metal: 0.85,
+            rough: 0.25,
+          },
+        ];
+        bands.forEach((b) => {
+          const band = new THREE.Mesh(
+            new THREE.CylinderGeometry(
+              bodyRad + 0.04,
+              bodyRad + 0.04,
+              b.width,
+              32,
+            ),
+            new THREE.MeshStandardMaterial({
+              color: b.color,
+              roughness: b.rough ?? 0.28,
+              metalness: b.metal ?? 0.05,
+            }),
+          );
+          band.rotation.z = Math.PI / 2;
+          band.position.set(b.offset, bodyY, 0);
+          group.add(band);
+        });
+
+        const leadMat = new THREE.MeshStandardMaterial({
+          color: 0xd1d5db,
+          metalness: 0.9,
+          roughness: 0.2,
+        });
+        const leftCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(-bodyLen / 2, bodyY, 0),
+          new THREE.Vector3(-halfSpan + 0.4, bodyY, 0),
+          new THREE.Vector3(-halfSpan, bodyY - 0.5, 0),
+          new THREE.Vector3(-halfSpan, -BOARD_THICKNESS / 2 - 2.0, 0),
+        ]);
+        const rightCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(bodyLen / 2, bodyY, 0),
+          new THREE.Vector3(halfSpan - 0.4, bodyY, 0),
+          new THREE.Vector3(halfSpan, bodyY - 0.5, 0),
+          new THREE.Vector3(halfSpan, -BOARD_THICKNESS / 2 - 2.0, 0),
+        ]);
+        const leftLead = new THREE.Mesh(
+          new THREE.TubeGeometry(leftCurve, 24, 0.28, 12, false),
+          leadMat,
+        );
+        const rightLead = new THREE.Mesh(
+          new THREE.TubeGeometry(rightCurve, 24, 0.28, 12, false),
+          leadMat,
+        );
+        leftLead.castShadow = true;
+        rightLead.castShadow = true;
+        group.add(leftLead, rightLead);
+
+        const pos = gridToWorld(4, 4);
+        group.position.set(pos.x, 0, pos.z);
+        boardGroup.add(group);
+
+        components.R1 = {
+          id: "R1",
+          group,
+          col: 4,
+          row: 4,
+          rotSteps: 0,
+          pinOffsets: [
+            { dc: -2, dr: 0 },
+            { dc: 2, dr: 0 },
+          ],
+          footprintSize: { w: 4.5 * PITCH, d: 1.3 * PITCH },
+        };
+      }
+
+      function buildTransistor() {
+        const group = new THREE.Group();
+        group.userData = { componentId: "Q1" };
+
+        const bodyHeight = 4.6;
+        const bodyRadius = 2.3;
+        const bodyBottomY = BOARD_THICKNESS / 2 + 4.8;
+        const flatZ = 1.1;
+        const angle = Math.asin(flatZ / bodyRadius);
+
+        const shape = new THREE.Shape();
+        shape.absarc(0, 0, bodyRadius, -angle, Math.PI + angle, false);
+        shape.lineTo(bodyRadius * Math.cos(Math.PI + angle), -flatZ);
+        shape.lineTo(bodyRadius * Math.cos(-angle), -flatZ);
+        shape.closePath();
+
+        const extrudeGeo = new THREE.ExtrudeGeometry(shape, {
+          depth: bodyHeight,
+          bevelEnabled: true,
+          bevelSegments: 3,
+          steps: 1,
+          bevelSize: 0.12,
+          bevelThickness: 0.15,
+        });
+        extrudeGeo.rotateX(-Math.PI / 2);
+
+        const bodyMesh = new THREE.Mesh(
+          extrudeGeo,
+          new THREE.MeshStandardMaterial({
+            color: 0x1c1e21,
+            roughness: 0.42,
+            metalness: 0.08,
+          }),
+        );
+        bodyMesh.position.set(0, bodyBottomY, 0);
+        bodyMesh.castShadow = true;
+        group.add(bodyMesh);
+
+        const labelMesh = new THREE.Mesh(
+          new THREE.PlaneGeometry(3.4, 3.6),
+          new THREE.MeshStandardMaterial({
+            map: createTransistorLabelTexture(),
+            roughness: 0.5,
+            metalness: 0.05,
+          }),
+        );
+        labelMesh.position.set(0, bodyBottomY + bodyHeight / 2, flatZ + 0.16);
+        group.add(labelMesh);
+
+        const leadMat = new THREE.MeshStandardMaterial({
+          color: 0xd1d5db,
+          metalness: 0.9,
+          roughness: 0.2,
+        });
+        [
+          { topX: -1.27, botX: -PITCH },
+          { topX: 0, botX: 0 },
+          { topX: 1.27, botX: PITCH },
+        ].forEach((spec) => {
+          const curve = new THREE.CatmullRomCurve3([
+            new THREE.Vector3(spec.topX, bodyBottomY + 0.2, 0),
+            new THREE.Vector3(spec.topX, bodyBottomY - 1.5, 0),
+            new THREE.Vector3(spec.botX, BOARD_THICKNESS / 2 + 1.0, 0),
+            new THREE.Vector3(spec.botX, -BOARD_THICKNESS / 2 - 2.2, 0),
+          ]);
+          const leadMesh = new THREE.Mesh(
+            new THREE.TubeGeometry(curve, 24, 0.24, 12, false),
+            leadMat,
+          );
+          leadMesh.castShadow = true;
+          group.add(leadMesh);
+        });
+
+        const pos = gridToWorld(9, 4);
+        group.position.set(pos.x, 0, pos.z);
+        boardGroup.add(group);
+
+        components.Q1 = {
+          id: "Q1",
+          group,
+          col: 9,
+          row: 4,
+          rotSteps: 0,
+          pinOffsets: [
+            { dc: -1, dr: 0 },
+            { dc: 0, dr: 0 },
+            { dc: 1, dr: 0 },
+          ],
+          footprintSize: { w: 2.6 * PITCH, d: 1.8 * PITCH },
+        };
+      }
+
+      /**
+       * Rebuild underside solder joints & copper trace dynamically (hides joints for the currently lifted component)
+       */
+      function rebuildDynamicSolder() {
+        if (!dynamicSolderGroup) {
+          dynamicSolderGroup = new THREE.Group();
+          boardGroup.add(dynamicSolderGroup);
+        }
+        while (dynamicSolderGroup.children.length > 0) {
+          dynamicSolderGroup.remove(dynamicSolderGroup.children[0]);
+        }
+
+        const solderMat = new THREE.MeshStandardMaterial({
+          color: 0xe5e7eb,
+          metalness: 0.95,
+          roughness: 0.15,
+        });
+        const jointGeo = new THREE.ConeGeometry(0.95, 1.35, 24);
+        const ringGeo = new THREE.TorusGeometry(0.68, 0.16, 10, 24);
+        const goldMat = new THREE.MeshStandardMaterial({
+          color: 0xe5b93c,
+          metalness: 0.85,
+          roughness: 0.22,
+        });
+
+        for (const id in components) {
+          if (id === activeId) continue; // Remove solder joints & gold rings while lifted!
+          const pins = getComponentPins(components[id]);
+          pins.forEach((p) => {
+            const pos = gridToWorld(p.col, p.row);
+
+            // Top & bottom raised 3D gold rings (only shown when landed)
+            const topRing = new THREE.Mesh(ringGeo, goldMat);
+            topRing.rotation.x = Math.PI / 2;
+            topRing.position.set(pos.x, BOARD_THICKNESS / 2 + 0.02, pos.z);
+            dynamicSolderGroup.add(topRing);
+
+            const botRing = new THREE.Mesh(ringGeo, goldMat);
+            botRing.rotation.x = Math.PI / 2;
+            botRing.position.set(pos.x, -BOARD_THICKNESS / 2 - 0.02, pos.z);
+            dynamicSolderGroup.add(botRing);
+
+            // Underside conical solder joint
+            const joint = new THREE.Mesh(jointGeo, solderMat);
+            joint.rotation.x = Math.PI;
+            joint.position.set(pos.x, -BOARD_THICKNESS / 2 - 0.65, pos.z);
+            joint.castShadow = true;
+            dynamicSolderGroup.add(joint);
+          });
+        }
+
+        // Show jumper trace only when both R1 and Q1 are landed at their default spots
+        if (!activeId) {
+          const rPins = getComponentPins(components.R1);
+          const qPins = getComponentPins(components.Q1);
+          const traceStart = gridToWorld(rPins[1].col, rPins[1].row);
+          const traceEnd = gridToWorld(qPins[1].col, qPins[1].row);
+          const traceCurve = new THREE.CatmullRomCurve3([
+            new THREE.Vector3(
+              traceStart.x,
+              -BOARD_THICKNESS / 2 - 0.18,
+              traceStart.z,
+            ),
+            new THREE.Vector3(
+              (traceStart.x + traceEnd.x) / 2,
+              -BOARD_THICKNESS / 2 - 0.22,
+              (traceStart.z + traceEnd.z) / 2,
+            ),
+            new THREE.Vector3(
+              traceEnd.x,
+              -BOARD_THICKNESS / 2 - 0.18,
+              traceEnd.z,
+            ),
+          ]);
+          const traceMesh = new THREE.Mesh(
+            new THREE.TubeGeometry(traceCurve, 20, 0.38, 12, false),
+            new THREE.MeshStandardMaterial({
+              color: 0xd97706,
+              metalness: 0.85,
+              roughness: 0.28,
+            }),
+          );
+          traceMesh.scale.set(1, 0.55, 1);
+          traceMesh.position.y = -0.35;
+          dynamicSolderGroup.add(traceMesh);
+        }
+      }
+
+      function updateGhost() {
+        if (!activeId) {
+          if (ghostMesh) {
+            boardGroup.remove(ghostMesh);
+            ghostMesh = null;
+          }
+          if (laserGroup) {
+            boardGroup.remove(laserGroup);
+            laserGroup = null;
+          }
+          return;
+        }
+        const comp = components[activeId];
+        if (!ghostMesh) {
+          const geo = new THREE.PlaneGeometry(
+            comp.footprintSize.w,
+            comp.footprintSize.d,
+          );
+          geo.rotateX(-Math.PI / 2);
+          const mat = new THREE.MeshBasicMaterial({
+            color: 0xec4899,
+            transparent: true,
+            opacity: 0.55,
+            depthWrite: false,
+          });
+          ghostMesh = new THREE.Mesh(geo, mat);
+          boardGroup.add(ghostMesh);
+        }
+        const pos = gridToWorld(comp.col, comp.row);
+        ghostMesh.position.set(pos.x, BOARD_THICKNESS / 2 + 0.08, pos.z);
+        ghostMesh.rotation.y = -comp.rotSteps * (Math.PI / 2);
+
+        const valid = isValidPlacement(
+          activeId,
+          comp.col,
+          comp.row,
+          comp.rotSteps,
+        );
+        const indicatorColor = valid ? 0xec4899 : 0xef4444;
+        ghostMesh.material.color.setHex(indicatorColor);
+
+        // Rebuild Laser Pointer beams & target dots from each pin down to its target PCB hole
+        if (laserGroup) {
+          boardGroup.remove(laserGroup);
+        }
+        laserGroup = new THREE.Group();
+        const pins = getComponentPins(comp);
+        const beamTopY = comp.group.position.y - BOARD_THICKNESS / 2;
+        const beamBotY = BOARD_THICKNESS / 2 + 0.05;
+        const beamHeight = Math.max(0.05, beamTopY - beamBotY);
+
+        const beamMat = new THREE.MeshBasicMaterial({
+          color: indicatorColor,
+          transparent: true,
+          opacity: 0.78,
+          depthWrite: false,
+        });
+        const dotMat = new THREE.MeshBasicMaterial({
+          color: indicatorColor,
+          transparent: true,
+          opacity: 0.95,
+          depthWrite: false,
+        });
+        const ringMat = new THREE.MeshBasicMaterial({
+          color: indicatorColor,
+          transparent: true,
+          opacity: 0.65,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+        });
+
+        pins.forEach((p) => {
+          const pinPos = gridToWorld(p.col, p.row);
+
+          // Vertical laser beam cylinder
+          const beamGeo = new THREE.CylinderGeometry(
+            0.08,
+            0.08,
+            beamHeight,
+            12,
+          );
+          const beam = new THREE.Mesh(beamGeo, beamMat);
+          beam.position.set(pinPos.x, beamBotY + beamHeight / 2, pinPos.z);
+          laserGroup.add(beam);
+
+          // Glowing target dot right over the hole
+          const dotGeo = new THREE.CircleGeometry(0.42, 20);
+          dotGeo.rotateX(-Math.PI / 2);
+          const dot = new THREE.Mesh(dotGeo, dotMat);
+          dot.position.set(pinPos.x, beamBotY + 0.06, pinPos.z);
+          laserGroup.add(dot);
+
+          // Outer crosshair ring around the hole
+          const ringGeo = new THREE.RingGeometry(0.68, 0.86, 24);
+          ringGeo.rotateX(-Math.PI / 2);
+          const ring = new THREE.Mesh(ringGeo, ringMat);
+          ring.position.set(pinPos.x, beamBotY + 0.07, pinPos.z);
+          laserGroup.add(ring);
+        });
+        boardGroup.add(laserGroup);
+
+        const badge = document.getElementById("status-badge");
+        const acceptBtn = document.getElementById("btn-accept");
+        if (valid) {
+          badge.textContent = "Ready to Land";
+          badge.className =
+            "text-[10px] font-semibold px-2 py-0.5 rounded-full bg-pink-100 text-pink-700";
+          acceptBtn.disabled = false;
+          acceptBtn.classList.remove("opacity-40", "cursor-not-allowed");
+        } else {
+          badge.textContent = "Blocked / Overlap!";
+          badge.className =
+            "text-[10px] font-semibold px-2 py-0.5 rounded-full bg-red-100 text-red-700";
+          acceptBtn.disabled = true;
+          acceptBtn.classList.add("opacity-40", "cursor-not-allowed");
+        }
+      }
+
+      function liftComponent(id) {
+        if (landingAnim) return;
+        if (activeId === id) return;
+        if (activeId) cancelMove(); // Return previously lifted part
+
+        activeId = id;
+        const comp = components[id];
+        origState = { col: comp.col, row: comp.row, rotSteps: comp.rotSteps };
+
+        comp.group.position.y = LIFT_HEIGHT;
+        rebuildDynamicSolder();
+        updateGhost();
+
+        document
+          .getElementById("move-controls")
+          .classList.remove("opacity-40", "pointer-events-none");
+        document
+          .getElementById("sel-r1")
+          .classList.toggle("btn-active", id === "R1");
+        document
+          .getElementById("sel-q1")
+          .classList.toggle("btn-active", id === "Q1");
+      }
+
+      function moveActive(dc, dr) {
+        if (!activeId || landingAnim) return;
+        const comp = components[activeId];
+        comp.col += dc;
+        comp.row += dr;
+        const pos = gridToWorld(comp.col, comp.row);
+        comp.group.position.x = pos.x;
+        comp.group.position.z = pos.z;
+        updateGhost();
+      }
+
+      function rotateActive() {
+        // Cannot rotate if no component is lifted!
+        if (!activeId || landingAnim) return;
+        const comp = components[activeId];
+        comp.rotSteps = (comp.rotSteps + 1) % 4;
+        comp.group.rotation.y = -comp.rotSteps * (Math.PI / 2);
+        updateGhost();
+      }
+
+      function acceptLand() {
+        if (!activeId || landingAnim) return;
+        const comp = components[activeId];
+        if (!isValidPlacement(activeId, comp.col, comp.row, comp.rotSteps))
+          return;
+
+        landingAnim = { id: activeId, group: comp.group };
+        document
+          .getElementById("move-controls")
+          .classList.add("opacity-40", "pointer-events-none");
+        document.getElementById("status-badge").textContent = "Landing...";
+      }
+
+      function cancelMove() {
+        if (!activeId || !origState) return;
+        const comp = components[activeId];
+        comp.col = origState.col;
+        comp.row = origState.row;
+        comp.rotSteps = origState.rotSteps;
+        const pos = gridToWorld(comp.col, comp.row);
+        comp.group.position.set(pos.x, 0, pos.z);
+        comp.group.rotation.y = -comp.rotSteps * (Math.PI / 2);
+
+        activeId = null;
+        origState = null;
+        updateGhost();
+        rebuildDynamicSolder();
+
+        document
+          .getElementById("move-controls")
+          .classList.add("opacity-40", "pointer-events-none");
+        document.getElementById("sel-r1").classList.remove("btn-active");
+        document.getElementById("sel-q1").classList.remove("btn-active");
+        document.getElementById("status-badge").textContent =
+          "Click Part to Lift";
+        document.getElementById("status-badge").className =
+          "text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700";
+      }
+
+      function buildSolderAndTraces() {
+        rebuildDynamicSolder();
+      }
+
+      /**
+       * Initialize the Three.js scene, bright daylight studio lighting, and controls
+       */
+      function init() {
+        const container = document.getElementById("canvas-container");
+
+        scene = new THREE.Scene();
+        scene.background = new THREE.Color(0xeef2f6);
+        scene.fog = new THREE.Fog(0xeef2f6, 90, 200);
+
+        camera = new THREE.PerspectiveCamera(
+          40,
+          window.innerWidth / window.innerHeight,
+          0.5,
+          500,
+        );
+        camera.position.set(18, 28, 36);
+
+        renderer = new THREE.WebGLRenderer({
+          antialias: true,
+          powerPreference: "high-performance",
+        });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.08;
+        container.appendChild(renderer.domElement);
+
+        // Smooth OrbitControls
+        controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.06;
+        controls.maxDistance = 110;
+        controls.minDistance = 14;
+        controls.target.set(2, 1.5, 0);
+        controls.update();
+
+        // Bright Daylight Studio Lighting
+        const hemiLight = new THREE.HemisphereLight(0xffffff, 0xcbd5e1, 0.85);
+        hemiLight.position.set(0, 50, 0);
+        scene.add(hemiLight);
+
+        const keyLight = new THREE.DirectionalLight(0xffffff, 0.95);
+        keyLight.position.set(25, 45, 30);
+        keyLight.castShadow = true;
+        keyLight.shadow.mapSize.width = 2048;
+        keyLight.shadow.mapSize.height = 2048;
+        keyLight.shadow.camera.near = 10;
+        keyLight.shadow.camera.far = 120;
+        const d = 30;
+        keyLight.shadow.camera.left = -d;
+        keyLight.shadow.camera.right = d;
+        keyLight.shadow.camera.top = d;
+        keyLight.shadow.camera.bottom = -d;
+        keyLight.shadow.bias = -0.0005;
+        scene.add(keyLight);
+
+        const fillLight = new THREE.DirectionalLight(0xe0f2fe, 0.45);
+        fillLight.position.set(-25, 15, -20);
+        scene.add(fillLight);
+
+        const bottomLight = new THREE.DirectionalLight(0xfef3c7, 0.35);
+        bottomLight.position.set(0, -35, 15);
+        scene.add(bottomLight);
+
+        // Subtle studio grid shadow receiver underneath
+        const gridHelper = new THREE.GridHelper(120, 48, 0xcbd5e1, 0xdbe2ea);
+        gridHelper.position.y = -8;
+        scene.add(gridHelper);
+
+        const shadowPlaneGeo = new THREE.PlaneGeometry(120, 120);
+        const shadowPlaneMat = new THREE.ShadowMaterial({ opacity: 0.12 });
+        const shadowPlane = new THREE.Mesh(shadowPlaneGeo, shadowPlaneMat);
+        shadowPlane.rotation.x = -Math.PI / 2;
+        shadowPlane.position.y = -8;
+        shadowPlane.receiveShadow = true;
+        scene.add(shadowPlane);
+
+        // Master group for the PCB and components
+        boardGroup = new THREE.Group();
+        scene.add(boardGroup);
+
+        buildPerfboard();
+        buildResistor();
+        buildTransistor();
+        buildSolderAndTraces();
+
+        // Bind UI buttons
+        document
+          .getElementById("btn-flip")
+          .addEventListener("click", toggleFlip);
+        document
+          .getElementById("btn-xray")
+          .addEventListener("click", toggleXRay);
+        document
+          .getElementById("btn-reset")
+          .addEventListener("click", resetView);
+
+        document
+          .getElementById("sel-r1")
+          .addEventListener("click", () => liftComponent("R1"));
+        document
+          .getElementById("sel-q1")
+          .addEventListener("click", () => liftComponent("Q1"));
+        document
+          .getElementById("btn-rotate")
+          .addEventListener("click", rotateActive);
+        document
+          .getElementById("btn-accept")
+          .addEventListener("click", acceptLand);
+        document
+          .getElementById("btn-cancel")
+          .addEventListener("click", cancelMove);
+
+        // Keyboard Controls: Arrow keys to move, Spacebar to rotate clockwise
+        window.addEventListener("keydown", (e) => {
+          if (!activeId || landingAnim) return;
+          if (e.code === "ArrowLeft") {
+            e.preventDefault();
+            moveActive(-1, 0);
+          }
+          if (e.code === "ArrowRight") {
+            e.preventDefault();
+            moveActive(1, 0);
+          }
+          if (e.code === "ArrowUp") {
+            e.preventDefault();
+            moveActive(0, -1);
+          }
+          if (e.code === "ArrowDown") {
+            e.preventDefault();
+            moveActive(0, 1);
+          }
+          if (e.code === "Space") {
+            e.preventDefault();
+            rotateActive();
+          }
+          if (e.code === "Enter") {
+            e.preventDefault();
+            acceptLand();
+          }
+          if (e.code === "Escape") {
+            e.preventDefault();
+            cancelMove();
+          }
+        });
+
+        // Handle responsive resize
+        window.addEventListener("resize", onWindowResize);
+      }
+
+      function toggleFlip() {
+        isFlipped = !isFlipped;
+        const btn = document.getElementById("btn-flip");
+        const label = document.getElementById("flip-label");
+        if (isFlipped) {
+          label.textContent = "Inspect Top Side";
+          btn.classList.add("btn-active");
+          targetCameraPos = new THREE.Vector3(12, -26, 28);
+        } else {
+          label.textContent = "Inspect Solder Side";
+          btn.classList.remove("btn-active");
+          targetCameraPos = new THREE.Vector3(18, 28, 36);
+        }
+        targetControlsLook.set(2, 0, 0);
+      }
+
+      function toggleXRay() {
+        isXRay = !isXRay;
+        const btn = document.getElementById("btn-xray");
+        const targetOpacity = isXRay ? 0.32 : 1.0;
+
+        if (Array.isArray(pcbBodyMesh.material)) {
+          pcbBodyMesh.material.forEach((mat) => {
+            mat.transparent = true;
+            mat.opacity = targetOpacity;
+            mat.depthWrite = !isXRay;
+          });
+        }
+
+        if (isXRay) {
+          btn.classList.add("btn-active");
+        } else {
+          btn.classList.remove("btn-active");
+        }
+      }
+
+      function resetView() {
+        isFlipped = false;
+        document.getElementById("flip-label").textContent =
+          "Inspect Solder Side";
+        document.getElementById("btn-flip").classList.remove("btn-active");
+        targetCameraPos = new THREE.Vector3(18, 28, 36);
+        targetControlsLook.set(2, 1.5, 0);
+      }
+
+      function onWindowResize() {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      }
+
+      function animate() {
+        requestAnimationFrame(animate);
+
+        // Smooth spacecraft landing animation
+        if (landingAnim) {
+          landingAnim.group.position.y = THREE.MathUtils.lerp(
+            landingAnim.group.position.y,
+            0,
+            0.14,
+          );
+          updateGhost(); // Keep laser beams shrinking smoothly as component lands
+          if (landingAnim.group.position.y < 0.05) {
+            landingAnim.group.position.y = 0;
+            activeId = null;
+            origState = null;
+            landingAnim = null;
+            updateGhost();
+            rebuildDynamicSolder();
+            document.getElementById("sel-r1").classList.remove("btn-active");
+            document.getElementById("sel-q1").classList.remove("btn-active");
+            const badge = document.getElementById("status-badge");
+            badge.textContent = "Landed!";
+            badge.className =
+              "text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700";
+          }
+        }
+
+        // Smooth camera transition when flip/reset buttons are clicked
+        if (targetCameraPos) {
+          camera.position.lerp(targetCameraPos, 0.08);
+          controls.target.lerp(targetControlsLook, 0.08);
+          if (camera.position.distanceTo(targetCameraPos) < 0.25) {
+            targetCameraPos = null;
+          }
+        }
+
+        controls.update();
+        renderer.render(scene, camera);
+      }
+
+      window.onload = function () {
+        init();
+        animate();
+      };
+    </script>
+  </body>
+</html>
